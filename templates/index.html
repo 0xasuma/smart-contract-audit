@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Contract Auditor — MiMo Security</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0f;--surface:#12121a;--card:#1a1a2e;--border:#2a2a3e;--accent:#8b5cf6;--accent2:#a78bfa;--red:#ef4444;--orange:#f59e0b;--green:#22c55e;--cyan:#06b6d4;--pink:#ec4899;--text:#e2e8f0;--muted:#64748b}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:12px}
+header .logo{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--pink));border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff}
+header h1{font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--accent2),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header span{font-size:12px;color:var(--muted);margin-left:auto}
+.container{max-width:1200px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:900px){.container{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.panel-header{padding:14px 20px;border-bottom:1px solid var(--border);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.panel-header .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+textarea{width:100%;min-height:500px;background:var(--bg);color:var(--green);border:none;padding:16px;font-family:'Fira Code','Cascadia Code',monospace;font-size:13px;resize:vertical;outline:none;line-height:1.6}
+textarea::placeholder{color:var(--muted)}
+.btn-row{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px}
+button{padding:10px 24px;border:none;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;transition:all .2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(139,92,246,.4)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-clear{background:var(--card);color:var(--muted);border:1px solid var(--border)}
+.btn-sample{background:var(--card);color:var(--accent2);border:1px solid var(--accent);font-size:12px}
+#results{padding:20px;min-height:500px;overflow-y:auto;max-height:85vh}
+.result-placeholder{color:var(--muted);text-align:center;padding:80px 20px;font-size:14px}
+.spinner{display:none;text-align:center;padding:40px}
+.spinner.active{display:block}
+.spinner::after{content:'';width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.risk-bar{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.risk-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 14px;text-align:center;min-width:70px}
+.risk-item .num{font-size:22px;font-weight:800;display:block}
+.risk-item .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.risk-critical .num{color:var(--red)}.risk-high .num{color:var(--orange)}.risk-medium .num{color:var(--accent2)}.risk-low .num{color:var(--cyan)}.risk-info .num{color:var(--muted)}
+.overall{display:inline-block;padding:4px 16px;border-radius:20px;font-weight:700;font-size:13px;margin-bottom:12px}
+.overall-CRITICAL{background:rgba(239,68,68,.15);color:var(--red)}
+.overall-HIGH{background:rgba(245,158,11,.15);color:var(--orange)}
+.overall-MEDIUM{background:rgba(139,92,246,.15);color:var(--accent2)}
+.overall-LOW{background:rgba(6,182,212,.15);color:var(--cyan)}
+.overall-SECURE{background:rgba(34,197,94,.15);color:var(--green)}
+.finding{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px}
+.finding h3{font-size:14px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.severity{display:inline-block;padding:2px 10px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.sev-CRITICAL{background:rgba(239,68,68,.15);color:var(--red)}
+.sev-HIGH{background:rgba(245,158,11,.15);color:var(--orange)}
+.sev-MEDIUM{background:rgba(139,92,246,.15);color:var(--accent2)}
+.sev-LOW{background:rgba(6,182,212,.15);color:var(--cyan)}
+.sev-INFORMATIONAL{background:rgba(100,116,139,.15);color:var(--muted)}
+.cvss{background:var(--bg);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;color:var(--orange)}
+.cat{font-size:11px;color:var(--muted);font-style:italic}
+.finding p{font-size:13px;color:var(--muted);line-height:1.6;margin:6px 0}
+.finding .code-block{background:var(--bg);border-radius:6px;padding:10px;font-family:monospace;font-size:12px;color:var(--green);margin:8px 0;white-space:pre-wrap;word-break:break-all;border:1px solid var(--border)}
+.finding .impact{border-left:3px solid var(--red);padding-left:12px;font-size:12px;color:var(--red)}
+.finding .fix{border-left:3px solid var(--green);padding-left:12px;font-size:12px;color:var(--green);margin-top:6px}
+.finding .refs{font-size:11px;color:var(--accent2);margin-top:6px}
+.summary-card{background:linear-gradient(135deg,rgba(139,92,246,.1),rgba(236,72,153,.1));border:1px solid var(--accent);border-radius:10px;padding:16px;margin-bottom:16px}
+.summary-card h3{font-size:14px;color:var(--accent2);margin-bottom:8px}
+.gas-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-top:12px}
+.gas-card h3{font-size:14px;margin-bottom:8px;color:var(--cyan)}
+.gas-card li{font-size:13px;color:var(--muted);margin:4px 0 4px 16px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">S</div>
+<h1>Smart Contract Auditor</h1>
+<span>Powered by MiMo AI</span>
+</header>
+<div class="container">
+<div class="panel">
+<div class="panel-header"><div class="dot"></div>Solidity Source Code</div>
+<textarea id="code" placeholder="// Paste your Solidity smart contract here...&#10;&#10;pragma solidity ^0.8.0;&#10;&#10;contract Example {&#10;    // ...&#10;}"></textarea>
+<div class="btn-row">
+<button class="btn-primary" id="auditBtn" onclick="audit()">🔍 Audit Contract</button>
+<button class="btn-sample" onclick="loadSample()">Load Sample</button>
+<button class="btn-clear" onclick="clearAll()">Clear</button>
+</div>
+</div>
+<div class="panel">
+<div class="panel-header"><div class="dot" style="background:var(--pink)"></div>Audit Report</div>
+<div id="results">
+<div class="result-placeholder">Paste Solidity code on the left and click <strong>Audit Contract</strong> to scan for vulnerabilities.</div>
+</div>
+</div>
+</div>
+<script>
+const SAMPLE=`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+contract Vault {
+    mapping(address => uint256) public balances;
+    address public owner;
+    
+    constructor() {
+        owner = msg.sender;
+    }
+    
+    function deposit() external payable {
+        balances[msg.sender] += msg.value;
+    }
+    
+    function withdraw(uint256 amount) external {
+        require(balances[msg.sender] >= amount);
+        (bool sent,) = msg.sender.call{value: amount}("");
+        require(sent);
+        balances[msg.sender] -= amount;
+    }
+    
+    function emergencyWithdraw() external {
+        uint256 bal = balances[msg.sender];
+        (bool sent,) = msg.sender.call{value: bal}("");
+        balances[msg.sender] = 0;
+    }
+    
+    function setOwner(address newOwner) external {
+        owner = newOwner;
+    }
+    
+    function transferToken(address token, address to, uint256 amount) external {
+        IERC20(token).transfer(to, amount);
+    }
+}`;
+function loadSample(){document.getElementById('code').value=SAMPLE}
+async function audit(){
+const code=document.getElementById('code').value.trim();
+if(!code){alert('Please paste Solidity code first.');return}
+const btn=document.getElementById('auditBtn');
+btn.disabled=true;btn.textContent='⏳ Auditing...';
+document.getElementById('results').innerHTML='<div class="spinner active"></div>';
+try{
+const r=await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+const d=await r.json();
+if(d.error){document.getElementById('results').innerHTML='<div class="finding" style="border-color:var(--red)"><h3 style="color:var(--red)">Error</h3><p>'+esc(d.error)+'</p></div>';return}
+renderResults(d.result);
+}catch(e){document.getElementById('results').innerHTML='<div class="finding" style="border-color:var(--red)"><h3 style="color:var(--red)">Connection Error</h3><p>'+esc(e.message)+'</p></div>'}
+finally{btn.disabled=false;btn.textContent='🔍 Audit Contract'}
+}
+function renderResults(raw){
+let data;try{data=JSON.parse(raw)}catch(e){
+document.getElementById('results').innerHTML='<div class="finding"><h3>Raw Analysis</h3><pre style="white-space:pre-wrap;font-size:13px;color:var(--muted)">'+esc(raw)+'</pre></div>';return}
+let html='';
+if(data.overall_risk)html+='<span class="overall overall-'+data.overall_risk+'">Overall Risk: '+data.overall_risk+'</span>';
+if(data.risk_summary){
+const r=data.risk_summary;
+html+='<div class="risk-bar">';
+html+='<div class="risk-item risk-critical"><span class="num">'+(r.critical||0)+'</span><span class="lbl">Critical</span></div>';
+html+='<div class="risk-item risk-high"><span class="num">'+(r.high||0)+'</span><span class="lbl">High</span></div>';
+html+='<div class="risk-item risk-medium"><span class="num">'+(r.medium||0)+'</span><span class="lbl">Medium</span></div>';
+html+='<div class="risk-item risk-low"><span class="num">'+(r.low||0)+'</span><span class="lbl">Low</span></div>';
+html+='<div class="risk-item risk-info"><span class="num">'+(r.informational||0)+'</span><span class="lbl">Info</span></div>';
+html+='</div>'}
+if(data.summary)html+='<div class="summary-card"><h3>📋 Audit Summary</h3><p>'+esc(data.summary)+'</p></div>';
+if(data.findings&&data.findings.length){
+html+='<h3 style="font-size:14px;margin:16px 0 12px;color:var(--text)">🔓 Findings ('+data.findings.length+')</h3>';
+data.findings.forEach(f=>{
+html+='<div class="finding">';
+html+='<h3><span class="severity sev-'+f.severity+'">'+f.severity+'</span>';
+if(f.cvss_score!==undefined)html+=' <span class="cvss">CVSS '+f.cvss_score+'</span>';
+html+=' '+esc(f.title)+'</h3>';
+if(f.category)html+='<p class="cat">'+esc(f.category)+'</p>';
+if(f.description)html+='<p>'+esc(f.description)+'</p>';
+if(f.vulnerable_code)html+='<div class="code-block">'+esc(f.vulnerable_code)+'</div>';
+if(f.impact)html+='<p class="impact">⚠️ Impact: '+esc(f.impact)+'</p>';
+if(f.remediation)html+='<p class="fix">✅ Fix: '+esc(f.remediation)+'</p>';
+if(f.references&&f.references.length)html+='<p class="refs">📎 '+f.references.map(r=>esc(r)).join(' | ')+'</p>';
+html+='</div>'})}
+if(data.gas_optimizations&&data.gas_optimizations.length){
+html+='<div class="gas-card"><h3>⛽ Gas Optimizations</h3><ul>';
+data.gas_optimizations.forEach(g=>{html+='<li>'+esc(g)+'</li>'});
+html+='</ul></div>'}
+document.getElementById('results').innerHTML=html||'<div class="result-placeholder">No findings.</div>';
+}
+function clearAll(){document.getElementById('code').value='';document.getElementById('results').innerHTML='<div class="result-placeholder">Paste Solidity code and click <strong>Audit Contract</strong>.</div>'}
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+</script>
+</body>
+</html>
